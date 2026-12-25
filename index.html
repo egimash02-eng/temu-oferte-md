@@ -42,12 +42,25 @@
     .lang-btn.active { background: #fff; color: var(--primary); }
     .banner {
       max-width: 1100px;
-      margin: 12px auto 0;
-      background: rgba(0,0,0,0.2);
+      margin: 10px auto 0;
+      background: rgba(0,0,0,0.22);
       padding: 8px 12px;
       border-radius: 8px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       text-align: center;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .timer-pill {
+      background: #fff;
+      color: var(--badge);
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
     }
     .controls {
       max-width: 1100px;
@@ -83,7 +96,9 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      animation: fadeIn 0.35s ease;
     }
+    @keyframes fadeIn { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
     .img-wrap { position: relative; width: 100%; padding-top: 100%; background: #fafafa; }
     .img-wrap img {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;
@@ -93,6 +108,12 @@
       background: var(--badge); color: #fff;
       font-size: 0.72rem; font-weight: 800;
       padding: 3px 8px; border-radius: 6px;
+    }
+    .hot-badge {
+      position: absolute; bottom: 8px; right: 8px;
+      background: rgba(0,0,0,0.75); color: #ffd700;
+      font-size: 0.7rem; font-weight: 700;
+      padding: 3px 7px; border-radius: 5px;
     }
     .card-body { padding: 10px; display: flex; flex-direction: column; flex: 1; justify-content: space-between; }
     .title {
@@ -140,8 +161,9 @@
       <button class="lang-btn" id="btn-ru" onclick="setLang('ru')">RU</button>
     </div>
   </div>
-  <div class="banner" id="banner-text">
-    ⚡ Oferte limitate la 99 Lei în Moldova — Doar pentru utilizatori noi în aplicația Temu!
+  <div class="banner">
+    <span id="banner-text">⚡ Oferte limitate la 99 Lei în Moldova — Doar pentru utilizatori noi!</span>
+    <span class="timer-pill" id="countdown">09:59</span>
   </div>
 </header>
 
@@ -160,22 +182,37 @@
 
   const i18n = {
     ro: {
-      banner: "⚡ Oferte limitate la 99 Lei în Moldova — Doar pentru utilizatori noi în aplicația Temu!",
+      banner: "⚡ Oferte la 99 Lei în Moldova (Utilizatori noi) • Următoarea rotație:",
       search: "Caută produs (ex. telefon, tabletă, gimbal)...",
       badge: "FLASH -95%",
+      hot: "🔥 TOP AZI",
       newOnly: "✓ Doar utilizatori noi MD • Stoc limitat",
       cta: "Prinde oferta la 99 lei →",
       empty: "Nu s-au găsit produse."
     },
     ru: {
-      banner: "⚡ Молниеносные цены 99 лей в Молдове — Только для новых пользователей приложения Temu!",
+      banner: "⚡ Цены 99 лей в Молдове (Новые пользователи) • Обновление через:",
       search: "Поиск товара (напр. телефон, планшет, стабилизатор)...",
       badge: "FLASH -95%",
+      hot: "🔥 ХИТ ДНЯ",
       newOnly: "✓ Только для новых пользователей МД • Ограничено",
       cta: "Забрать за 99 лей →",
       empty: "Товары не найдены."
     }
   };
+
+  // Cronometru automat de 10 minute care se resetează singur
+  let secondsLeft = 599;
+  setInterval(() => {
+    secondsLeft--;
+    if (secondsLeft <= 0) {
+      secondsLeft = 599;
+      rotateProducts(); // Rotește automat ordinea produselor când expiră timerul
+    }
+    const m = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+    const s = String(secondsLeft % 60).padStart(2, '0');
+    document.getElementById('countdown').innerText = `${m}:${s}`;
+  }, 1000);
 
   function setLang(lang) {
     currentLang = lang;
@@ -184,6 +221,22 @@
     document.getElementById('banner-text').innerText = i18n[lang].banner;
     document.getElementById('search').placeholder = i18n[lang].search;
     renderProducts();
+  }
+
+  // Amestecă produsele automat ca fiecare vizitator să vadă oferte diferite primele
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function rotateProducts() {
+    if (allProducts.length > 1) {
+      allProducts.push(allProducts.shift()); // Mută primul produs la final și aduce următorul sus
+      renderProducts();
+    }
   }
 
   function parseTemuBlocks(text) {
@@ -217,7 +270,7 @@
     try {
       const res = await fetch('./produse.txt?t=' + Date.now());
       const rawText = await res.text();
-      allProducts = parseTemuBlocks(rawText);
+      allProducts = shuffleArray(parseTemuBlocks(rawText));
       renderProducts();
     } catch (e) {
       document.getElementById('product-grid').innerHTML = `<div class="loader">Eroare la citirea produselor.</div>`;
@@ -235,10 +288,11 @@
       return;
     }
 
-    grid.innerHTML = filtered.map(p => `
+    grid.innerHTML = filtered.map((p, idx) => `
       <div class="card">
         <div class="img-wrap">
           <span class="flash-badge">${t.badge}</span>
+          ${idx < 2 ? `<span class="hot-badge">${t.hot}</span>` : ''}
           <img src="${p.image}" alt="${p.title}" loading="lazy" onerror="this.src='${FALLBACK_IMG}'" />
         </div>
         <div class="card-body">
@@ -253,6 +307,7 @@
     `).join('');
   }
 
+  setInterval(loadProducts, 120000);
   loadProducts();
 </script>
 </body>
