@@ -315,5 +315,9 @@
   setInterval(loadProducts, 120000);
   loadProducts();
 </script>
+    if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+
 </body>
 </html>
